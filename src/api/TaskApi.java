@@ -1,13 +1,8 @@
 package api;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 import exception.ApiException;
 import exception.BadGatewayException;
-import exception.FieldIssue;
+import exception.ConflictException;
 import exception.ServiceUnavailableException;
 import exception.ValidationException;
 import model.ParsedTask;
@@ -15,8 +10,14 @@ import model.Task;
 import model.TaskRequest;
 import parser.ParserFactory;
 import parser.TaskParser;
+import repository.IdempotencyStore;
 import service.DateHelper;
 import service.TaskService;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class TaskApi {
     private final TaskService service;
@@ -25,17 +26,35 @@ public class TaskApi {
         this.service = service;
     }
 
-    public ApiResponse createTask(TaskRequest request) {
+    public ApiResponse createTask(TaskRequest request, String idempotencyKey) {
         try {
-            Task task = service.createTask(request);
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("task", task.toMap());
-            return new ApiResponse(201, body);
+            String fingerprint = IdempotencyStore.fingerprintOfCreateTask(request);
+            if (idempotencyKey != null) {
+                IdempotencyStore.Record seen = IdempotencyStore.getInstance().find(idempotencyKey);
+                if (seen != null) {
+                    if (seen.fingerprint.equals(fingerprint)) {
+                        return seen.response;
+                    }
+                    throw new ConflictException("Idempotency key reused with a different request");
+                }
+            }
+            ApiResponse response = doCreateTask(request);
+            if (idempotencyKey != null) {
+                IdempotencyStore.getInstance().save(idempotencyKey, fingerprint, response);
+            }
+            return response;
         } catch (ApiException e) {
             return ErrorResponseFactory.from(e);
         } catch (Exception e) {
             return ErrorResponseFactory.fromUnexpected(e);
         }
+    }
+
+    private ApiResponse doCreateTask(TaskRequest request) {
+        Task task = service.createTask(request);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("task", task.toMap());
+        return new ApiResponse(201, body);
     }
 
     public ApiResponse getTask(int id) {
@@ -95,6 +114,16 @@ public class TaskApi {
 
     public ApiResponse createTaskFromText(String text, String idempotencyKey) {
         try {
+            String fingerprint = IdempotencyStore.fingerprintOfCreateTaskFromText(text);
+            if (idempotencyKey != null) {
+                IdempotencyStore.Record seen = IdempotencyStore.getInstance().find(idempotencyKey);
+                if (seen != null) {
+                    if (seen.fingerprint.equals(fingerprint)) {
+                        return seen.response;
+                    }
+                    throw new ConflictException("Idempotency key reused with a different request");
+                }
+            }
             TaskParser parser = ParserFactory.getParser();
             String today = DateHelper.today();
             ParsedTask parsed = parser.parse(text, today);
@@ -108,14 +137,17 @@ public class TaskApi {
             Task task = service.createTask(request);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("task", task.toMap());
-            return new ApiResponse(201, body);
+            ApiResponse response = new ApiResponse(201, body);
+            if (idempotencyKey != null) {
+                IdempotencyStore.getInstance().save(idempotencyKey, fingerprint, response);
+            }
+            return response;
         } catch (ServiceUnavailableException e) {
             return ErrorResponseFactory.from(e);
         } catch (BadGatewayException e) {
             return ErrorResponseFactory.from(e);
         } catch (ValidationException e) {
-            List<FieldIssue> issues = e.getIssues();
-            throw new BadGatewayException("Model output failed validation", issues);
+            throw new BadGatewayException("Model output failed validation", e.getIssues());
         } catch (ApiException e) {
             return ErrorResponseFactory.from(e);
         } catch (Exception e) {
@@ -154,6 +186,16 @@ public class TaskApi {
 
     public ApiResponse breakDownTask(int id, String idempotencyKey) {
         try {
+            String fingerprint = IdempotencyStore.fingerprintOfBreakDownTask(id);
+            if (idempotencyKey != null) {
+                IdempotencyStore.Record seen = IdempotencyStore.getInstance().find(idempotencyKey);
+                if (seen != null) {
+                    if (seen.fingerprint.equals(fingerprint)) {
+                        return seen.response;
+                    }
+                    throw new ConflictException("Idempotency key reused with a different request");
+                }
+            }
             List<Task> subtasks = service.breakDownTask(id, idempotencyKey);
             List<Map<String, Object>> taskMaps = new ArrayList<>();
             for (Task t : subtasks) {
@@ -161,7 +203,11 @@ public class TaskApi {
             }
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("subtasks", taskMaps);
-            return new ApiResponse(201, body);
+            ApiResponse response = new ApiResponse(201, body);
+            if (idempotencyKey != null) {
+                IdempotencyStore.getInstance().save(idempotencyKey, fingerprint, response);
+            }
+            return response;
         } catch (ApiException e) {
             return ErrorResponseFactory.from(e);
         } catch (Exception e) {
