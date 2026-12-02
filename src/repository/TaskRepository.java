@@ -12,4 +12,8 @@ public interface TaskRepository {
     List<Task> findAll();
 
     void delete(int id);
+
+    List<Task> findByParentId(int parentId);
+
+    void deleteSubtasks(int parentId);
 }

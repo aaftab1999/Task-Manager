@@ -57,4 +57,23 @@ public class InMemoryTaskRepository implements TaskRepository {
         tasks.remove(id);
     }
 
+    @Override
+    public List<Task> findByParentId(int parentId) {
+        List<Task> result = new ArrayList<>();
+        for (Task t : tasks.values()) {
+            if (parentId == t.getParentId().intValue()) {
+                result.add(t);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public void deleteSubtasks(int parentId) {
+        List<Task> subs = findByParentId(parentId);
+        for (Task t : subs) {
+            tasks.remove(t.getId());
+        }
+    }
+
 }

@@ -3,6 +3,7 @@ package service;
 import java.util.ArrayList;
 import java.util.List;
 
+import exception.BadGatewayException;
 import exception.FieldIssue;
 import exception.NotFoundException;
 import exception.ValidationException;
@@ -61,14 +62,6 @@ public class TaskService {
         return repository.save(updated);
     }
 
-    public void deleteTask(int id) {
-        Task existing = repository.findById(id);
-        if (existing == null) {
-            throw new NotFoundException("Task " + id + " not found");
-        }
-        repository.delete(id);
-    }
-
     private Priority parsePriority(String value) {
         if (value == null || value.isBlank()) {
             return Priority.MEDIUM;
@@ -105,4 +98,66 @@ public class TaskService {
             throw new ValidationException(issues);
     }
 
+    public Task createSubtask(int parentId, TaskRequest request) {
+        Task parent = repository.findById(parentId);
+        if (parent == null)
+            throw new NotFoundException("Parent task " + parentId + " not found");
+        if (parent.getParentId() != null)
+            throw new ValidationException("parentId", "A subtask cannot have subtasks");
+        validate(request);
+        Task subtask = new Task.Builder()
+                .title(request.title)
+                .description(request.description)
+                .completed(Boolean.parseBoolean(request.completed))
+                .dueDate(request.dueDate)
+                .priority(parsePriority(request.priority))
+                .parentId(parentId)
+                .build();
+        return repository.save(subtask);
+    }
+
+    public List<Task> listSubtasks(int parentId) {
+        if (repository.findById(parentId) == null)
+            throw new NotFoundException("Task " + parentId + " not found");
+        return repository.findByParentId(parentId);
+    }
+
+    public List<Task> breakDownTask(int id, String idempotencyKey) {
+        Task parent = repository.findById(id);
+        if (parent == null)
+            throw new NotFoundException("Task " + id + " not found");
+        if (parent.getParentId() != null)
+            throw new ValidationException("id", "A subtask cannot be broken down");
+
+        BreakdownStrategy strategy = BreakdownStrategyFactory.getStrategy();
+        List<TaskRequest> subtaskRequests = strategy.breakdown(parent, DateHelper.today());
+
+        List<Task> created = new ArrayList<>();
+        try {
+            for (TaskRequest r : subtaskRequests) {
+                validate(r);
+                Task subtask = new Task.Builder()
+                        .title(r.title)
+                        .description(r.description)
+                        .completed(Boolean.parseBoolean(r.completed))
+                        .dueDate(r.dueDate)
+                        .priority(parsePriority(r.priority))
+                        .parentId(id)
+                        .build();
+                created.add(repository.save(subtask));
+            }
+        } catch (ValidationException e) {
+            for (Task t : created)
+                repository.delete(t.getId());
+            throw new BadGatewayException("Model output failed validation", e.getIssues());
+        }
+        return created;
+    }
+
+    public void deleteTask(int id) {
+        if (repository.findById(id) == null)
+            throw new NotFoundException("Task " + id + " not found");
+        repository.deleteSubtasks(id);
+        repository.delete(id);
+    }
 }
