@@ -10,10 +10,10 @@ public class Main {
         TaskApi api = new TaskApi(new TaskService(InMemoryTaskRepository.getInstance()));
 
         TaskRequest r1 = new TaskRequest();
-        //r1.title = "Pay rent";
+        r1.title = "Pay rent";
         r1.description = "Monthly rent";
-        r1.completed = "yes";
-        r1.dueDate = "2026-02-30";
+        r1.completed = "false";
+        r1.dueDate = "2026-12-01";
         r1.priority = "HIGH";
         System.out.println(api.createTask(r1));
 
@@ -36,5 +36,7 @@ public class Main {
         System.out.println(api.deleteTask(2));
         System.out.println(api.getTask(2));
         System.out.println(api.listTasks());
+
+        System.out.println(api.createTaskFromText("Remind me to pay rent on the 1st of every month", null));
     }
 }

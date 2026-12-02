@@ -80,7 +80,7 @@ public class TaskService {
         }
     }
 
-    private void validate(TaskRequest request) {
+    public void validate(TaskRequest request) {
         List<FieldIssue> issues = new ArrayList<>();
         if (request.title == null || request.title.isBlank()) {
             issues.add(new FieldIssue("title", "must not be empty"));
