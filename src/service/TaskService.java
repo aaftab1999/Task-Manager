@@ -1,8 +1,11 @@
 package service;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import exception.FieldIssue;
 import exception.NotFoundException;
+import exception.ValidationException;
 import model.Priority;
 import model.Task;
 import model.TaskRequest;
@@ -16,6 +19,7 @@ public class TaskService {
     }
 
     public Task createTask(TaskRequest request) {
+        validate(request);
         Task task = new Task.Builder()
                 .title(request.title)
                 .description(request.description)
@@ -43,6 +47,7 @@ public class TaskService {
         if (existing == null) {
             throw new NotFoundException("Task " + id + " not found");
         }
+        validate(request);
         Task updated = new Task.Builder()
                 .id(id)
                 .title(request.title)
@@ -73,6 +78,31 @@ public class TaskService {
         } catch (IllegalArgumentException e) {
             return Priority.MEDIUM;
         }
+    }
+
+    private void validate(TaskRequest request) {
+        List<FieldIssue> issues = new ArrayList<>();
+        if (request.title == null || request.title.isBlank()) {
+            issues.add(new FieldIssue("title", "must not be empty"));
+        }
+        if (request.description == null || request.description.isBlank()) {
+            issues.add(new FieldIssue("description", "must not be empty"));
+        }
+        if (request.completed == null || (!request.completed.equals("true") && !request.completed.equals("false"))) {
+            issues.add(new FieldIssue("completed", "must be exactly \"true\" or \"false\""));
+        }
+        if (request.dueDate != null && !request.dueDate.isBlank() && !DateHelper.isValidDate(request.dueDate)) {
+            issues.add(new FieldIssue("dueDate", "must be a real date in YYYY-MM-DD format"));
+        }
+        if (request.priority != null && !request.priority.isBlank()) {
+            try {
+                Priority.valueOf(request.priority.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                issues.add(new FieldIssue("priority", "must be LOW, MEDIUM or HIGH"));
+            }
+        }
+        if (!issues.isEmpty())
+            throw new ValidationException(issues);
     }
 
 }
