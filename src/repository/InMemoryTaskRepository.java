@@ -61,7 +61,8 @@ public class InMemoryTaskRepository implements TaskRepository {
     public List<Task> findByParentId(int parentId) {
         List<Task> result = new ArrayList<>();
         for (Task t : tasks.values()) {
-            if (parentId == t.getParentId().intValue()) {
+            Integer pid = t.getParentId();
+            if (pid != null && pid.equals(parentId)) {
                 result.add(t);
             }
         }

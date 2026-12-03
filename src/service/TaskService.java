@@ -235,10 +235,15 @@ public class TaskService {
     }
 
     public void deleteTask(int id) {
-        if (repository.findById(id) == null)
-            throw new NotFoundException("Task " + id + " not found");
-        repository.deleteSubtasks(id);
         Task deleted = repository.findById(id);
+        if (deleted == null) {
+            throw new NotFoundException("Task " + id + " not found");
+        }
+        List<Task> subtasks = repository.findByParentId(id);
+        for (Task t : subtasks) {
+            notify("DELETED", t);
+        }
+        repository.deleteSubtasks(id);
         repository.delete(id);
         notify("DELETED", deleted);
     }

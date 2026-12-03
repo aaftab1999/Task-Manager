@@ -23,8 +23,15 @@ import java.util.Map;
 public class TaskApi {
     private final TaskService service;
 
+    private TaskParser parser;
+
     public TaskApi(TaskService service) {
         this.service = service;
+    }
+
+    public TaskApi(TaskService service, TaskParser parser) {
+        this.service = service;
+        this.parser = parser;
     }
 
     public ApiResponse createTask(TaskRequest request, String idempotencyKey) {
@@ -141,9 +148,9 @@ public class TaskApi {
                     throw new ConflictException("Idempotency key reused with a different request");
                 }
             }
-            TaskParser parser = ParserFactory.getParser();
+            TaskParser p = this.parser != null ? this.parser : ParserFactory.getLlmParser();
             String today = DateHelper.today();
-            ParsedTask parsed = parser.parse(text, today);
+            ParsedTask parsed = p.parse(text, today);
             TaskRequest request = new TaskRequest();
             request.title = parsed.title;
             request.description = parsed.description;
@@ -164,7 +171,7 @@ public class TaskApi {
         } catch (BadGatewayException e) {
             return ErrorResponseFactory.from(e);
         } catch (ValidationException e) {
-            throw new BadGatewayException("Model output failed validation", e.getIssues());
+            return ErrorResponseFactory.from(new BadGatewayException("Model output failed validation", e.getIssues()));
         } catch (ApiException e) {
             return ErrorResponseFactory.from(e);
         } catch (Exception e) {

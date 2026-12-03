@@ -33,6 +33,7 @@ public class ErrorResponseFactory {
     }
 
     public static ApiResponse fromUnexpected(Exception e) {
+        // e.printStackTrace(); // temporary debug
         Map<String, Object> err = new LinkedHashMap<>();
         err.put("code", "INTERNAL_ERROR");
         err.put("message", "Internal server error");
