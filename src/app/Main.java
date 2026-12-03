@@ -1,6 +1,8 @@
 package app;
 
 import api.TaskApi;
+import model.Priority;
+import model.TaskQuery;
 import model.TaskRequest;
 import repository.InMemoryTaskRepository;
 import service.TaskService;
@@ -47,7 +49,7 @@ public class Main {
 
         System.out.println(api.getTask(1));
         System.out.println(api.getTask(999));
-        System.out.println(api.listTasks());
+        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
 
         TaskRequest upd = new TaskRequest();
         upd.title = "Pay rent updated";
@@ -73,8 +75,7 @@ public class Main {
         System.out.println(api.breakDownTask(3, null));
         System.out.println(api.deleteTask(2));
         System.out.println(api.listSubtasks(2));
-        System.out.println(api.listTasks());
-
+        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
         System.out.println("\n=== Step 6: Idempotency ===");
         TaskRequest idemReq = new TaskRequest();
         idemReq.title = "Idempotent task";
@@ -89,6 +90,62 @@ public class Main {
         idemReq2.completed = "false";
         System.out.println(api.createTask(idemReq2, "key-1"));
 
-        System.out.println(api.listTasks());
+        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
+
+        System.out.println("\n=== Step 7: Filtering, search, sort, pagination ===");
+
+        // Create some test tasks
+        TaskRequest t1 = new TaskRequest();
+        t1.title = "Pay rent";
+        t1.description = "Monthly rent";
+        t1.completed = "true";
+        t1.priority = "HIGH";
+        t1.dueDate = "2026-12-01";
+        TaskRequest t2 = new TaskRequest();
+        t2.title = "Buy milk";
+        t2.description = "Grocery shopping";
+        t2.completed = "false";
+        t2.priority = "LOW";
+        TaskRequest t3 = new TaskRequest();
+        t3.title = "Call mom";
+        t3.description = "Family call";
+        t3.completed = "false";
+        t3.priority = "MEDIUM";
+        t3.dueDate = "2026-11-15";
+        api.createTask(t1, null);
+        api.createTask(t2, null);
+        api.createTask(t3, null);
+
+        // Filter by completed=true
+        TaskQuery q1 = new TaskQuery.Builder().completed(true).build();
+        System.out.println("completed=true: " + api.listTasks(q1).toJson());
+
+        // Filter by priority=LOW
+        TaskQuery q2 = new TaskQuery.Builder().priority(Priority.LOW).build();
+        System.out.println("priority=LOW: " + api.listTasks(q2).toJson());
+
+        // Search 'rent'
+        TaskQuery q3 = new TaskQuery.Builder().search("rent").build();
+        System.out.println("search=rent: " + api.listTasks(q3).toJson());
+
+        // Sort by dueDate asc
+        TaskQuery q4 = new TaskQuery.Builder().sortBy("dueDate").order("asc").build();
+        System.out.println("sort by dueDate asc: " + api.listTasks(q4).toJson());
+
+        // Pagination page 1 size 2
+        TaskQuery q5 = new TaskQuery.Builder().page(1).pageSize(2).build();
+        System.out.println("page 1 size 2: " + api.listTasks(q5).toJson());
+
+        // Pagination page 2 size 2
+        TaskQuery q6 = new TaskQuery.Builder().page(2).pageSize(2).build();
+        System.out.println("page 2 size 2: " + api.listTasks(q6).toJson());
+
+        // Combined: search + sort + page
+        TaskQuery q7 = new TaskQuery.Builder().search("").sortBy("createdAt").order("desc").page(1).pageSize(5).build();
+        System.out.println("combined: " + api.listTasks(q7).toJson());
+
+        // listByPriority
+        System.out.println("listByPriority HIGH: " + api.listByPriority("HIGH").toJson());
+        System.out.println("listByPriority INVALID: " + api.listByPriority("URGENT").toJson());
     }
 }

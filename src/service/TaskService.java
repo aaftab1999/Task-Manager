@@ -9,6 +9,7 @@ import exception.NotFoundException;
 import exception.ValidationException;
 import model.Priority;
 import model.Task;
+import model.TaskQuery;
 import model.TaskRequest;
 import repository.TaskRepository;
 
@@ -39,8 +40,61 @@ public class TaskService {
         return task;
     }
 
-    public List<Task> listTasks() {
-        return repository.findAll();
+    public List<Task> listTasks(TaskQuery query) {
+        List<Task> all = repository.findAll();
+
+        // Apply filters
+        if (query.completed != null) {
+            all = filter(all, new CompletedFilter(query.completed));
+        }
+        if (query.priority != null) {
+            all = filter(all, new PriorityFilter(query.priority));
+        }
+        if (query.search != null && !query.search.isBlank()) {
+            all = filter(all, new SearchFilter(query.search));
+        }
+
+        // Apply sort
+        if (query.sortBy != null) {
+            boolean asc = !"desc".equalsIgnoreCase(query.order);
+            SortStrategy strategy;
+            if ("dueDate".equalsIgnoreCase(query.sortBy)) {
+                strategy = new DueDateSort(asc);
+            } else {
+                strategy = new CreatedAtSort(asc);
+            }
+            all.sort(strategy.comparator());
+        }
+
+        // Apply pagination
+        int pageSize = query.pageSize > 0 ? query.pageSize : 10;
+        int page = query.page > 0 ? query.page : 1;
+        int start = (page - 1) * pageSize;
+        if (start >= all.size()) {
+            return new ArrayList<>();
+        }
+        int end = Math.min(start + pageSize, all.size());
+        return all.subList(start, end);
+    }
+
+    public List<Task> listByPriority(String level) {
+        try {
+            Priority p = Priority.valueOf(level.trim().toUpperCase());
+            return repository.findAll().stream()
+                    .filter(t -> t.getPriority() == p)
+                    .toList();
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("priority", "must be LOW, MEDIUM or HIGH");
+        }
+    }
+
+    private List<Task> filter(List<Task> tasks, TaskFilter filter) {
+        List<Task> result = new ArrayList<>();
+        for (Task t : tasks) {
+            if (filter.matches(t))
+                result.add(t);
+        }
+        return result;
     }
 
     public Task updateTask(int id, TaskRequest request) {

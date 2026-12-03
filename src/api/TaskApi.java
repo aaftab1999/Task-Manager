@@ -7,6 +7,7 @@ import exception.ServiceUnavailableException;
 import exception.ValidationException;
 import model.ParsedTask;
 import model.Task;
+import model.TaskQuery;
 import model.TaskRequest;
 import parser.ParserFactory;
 import parser.TaskParser;
@@ -70,10 +71,26 @@ public class TaskApi {
         }
     }
 
-    public ApiResponse listTasks() {
+    public ApiResponse listTasks(TaskQuery query) {
         try {
             List<Map<String, Object>> taskMaps = new ArrayList<>();
-            for (Task t : service.listTasks()) {
+            for (Task t : service.listTasks(query)) {
+                taskMaps.add(t.toMap());
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("tasks", taskMaps);
+            return new ApiResponse(200, body);
+        } catch (ApiException e) {
+            return ErrorResponseFactory.from(e);
+        } catch (Exception e) {
+            return ErrorResponseFactory.fromUnexpected(e);
+        }
+    }
+
+    public ApiResponse listByPriority(String level) {
+        try {
+            List<Map<String, Object>> taskMaps = new ArrayList<>();
+            for (Task t : service.listByPriority(level)) {
                 taskMaps.add(t.toMap());
             }
             Map<String, Object> body = new LinkedHashMap<>();
