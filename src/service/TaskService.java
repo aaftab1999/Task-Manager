@@ -3,6 +3,7 @@ package service;
 import java.util.ArrayList;
 import java.util.List;
 
+import event.TaskEventListener;
 import exception.BadGatewayException;
 import exception.FieldIssue;
 import exception.NotFoundException;
@@ -15,9 +16,24 @@ import repository.TaskRepository;
 
 public class TaskService {
     private final TaskRepository repository;
+    private final List<TaskEventListener> listeners = new ArrayList<>();
 
     public TaskService(TaskRepository repository) {
         this.repository = repository;
+    }
+
+    public void addListener(TaskEventListener listener) {
+        listeners.add(listener);
+    }
+
+    public void removeListener(TaskEventListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notify(String eventType, Task task) {
+        for (TaskEventListener l : listeners) {
+            l.onEvent(eventType, task);
+        }
     }
 
     public Task createTask(TaskRequest request) {
@@ -29,7 +45,9 @@ public class TaskService {
                 .dueDate(request.dueDate)
                 .priority(parsePriority(request.priority))
                 .build();
-        return repository.save(task);
+        Task saved = repository.save(task);
+        notify("CREATED", saved);
+        return saved;
     }
 
     public Task getTask(int id) {
@@ -113,7 +131,9 @@ public class TaskService {
                 .parentId(existing.getParentId())
                 .createdAt(existing.getCreatedAt())
                 .build();
-        return repository.save(updated);
+        Task saved = repository.save(updated);
+        notify("UPDATED", saved);
+        return saved;
     }
 
     private Priority parsePriority(String value) {
@@ -167,7 +187,9 @@ public class TaskService {
                 .priority(parsePriority(request.priority))
                 .parentId(parentId)
                 .build();
-        return repository.save(subtask);
+        Task saved = repository.save(subtask);
+        notify("CREATED", saved);
+        return saved;
     }
 
     public List<Task> listSubtasks(int parentId) {
@@ -198,11 +220,15 @@ public class TaskService {
                         .priority(parsePriority(r.priority))
                         .parentId(id)
                         .build();
-                created.add(repository.save(subtask));
+                Task saved = repository.save(subtask);
+                notify("CREATED", saved);
+                created.add(saved);
             }
         } catch (ValidationException e) {
-            for (Task t : created)
+            for (Task t : created) {
                 repository.delete(t.getId());
+                notify("DELETED", t);
+            }
             throw new BadGatewayException("Model output failed validation", e.getIssues());
         }
         return created;
@@ -212,6 +238,8 @@ public class TaskService {
         if (repository.findById(id) == null)
             throw new NotFoundException("Task " + id + " not found");
         repository.deleteSubtasks(id);
+        Task deleted = repository.findById(id);
         repository.delete(id);
+        notify("DELETED", deleted);
     }
 }

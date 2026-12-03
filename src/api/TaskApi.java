@@ -231,4 +231,8 @@ public class TaskApi {
             return ErrorResponseFactory.fromUnexpected(e);
         }
     }
+
+    public TaskService getService() {
+        return service;
+    }
 }
