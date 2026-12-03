@@ -9,162 +9,305 @@ import model.TaskRequest;
 import repository.InMemoryTaskRepository;
 import service.TaskService;
 
+import java.util.Scanner;
+
 public class Main {
 
+    private static TaskApi api;
+    private static TaskService obsService;
+    private static TaskApi obsApi;
+    private static ConsoleLogListener consoleListener;
+    private static AuditTrailListener auditListener;
+    private static Scanner sc = new Scanner(System.in);
+
     public static void main(String[] args) {
-        TaskApi api = new TaskApi(new TaskService(InMemoryTaskRepository.getInstance()));
+        api = new TaskApi(new TaskService(InMemoryTaskRepository.getInstance()));
 
-        System.out.println("=== Step 2 & 3: CRUD + Validation ===");
-
-        TaskRequest r1 = new TaskRequest();
-        r1.title = "Pay rent";
-        r1.description = "Monthly rent";
-        r1.completed = "false";
-        r1.dueDate = "2026-12-01";
-        r1.priority = "HIGH";
-        System.out.println(api.createTask(r1, null));
-
-        TaskRequest r2 = new TaskRequest();
-        r2.title = "Buy milk";
-        r2.description = "Grocery";
-        r2.completed = "true";
-        System.out.println(api.createTask(r2, null));
-
-        TaskRequest bad1 = new TaskRequest();
-        bad1.title = "   ";
-        bad1.description = "desc";
-        bad1.completed = "false";
-        System.out.println(api.createTask(bad1, null));
-
-        TaskRequest bad2 = new TaskRequest();
-        bad2.title = "Task";
-        bad2.description = "desc";
-        bad2.completed = "yes";
-        System.out.println(api.createTask(bad2, null));
-
-        TaskRequest bad3 = new TaskRequest();
-        bad3.title = "Task";
-        bad3.description = "desc";
-        bad3.completed = "false";
-        bad3.dueDate = "2026-02-30";
-        System.out.println(api.createTask(bad3, null));
-
-        System.out.println(api.getTask(1));
-        System.out.println(api.getTask(999));
-        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
-
-        TaskRequest upd = new TaskRequest();
-        upd.title = "Pay rent updated";
-        upd.description = "Monthly rent updated";
-        upd.completed = "true";
-        upd.dueDate = "2026-12-01";
-        upd.priority = "MEDIUM";
-        System.out.println(api.updateTask(1, upd));
-        System.out.println(api.updateTask(999, upd));
-
-        System.out.println("\n=== Step 4: AI task creation ===");
-        System.out.println(api.createTaskFromText("Remind me to pay rent on the 1st of every month", null));
-
-        System.out.println("\n=== Step 5: Subtasks and breakdown ===");
-        TaskRequest parentReq = new TaskRequest();
-        parentReq.title = "Plan vacation";
-        parentReq.description = "Plan the summer vacation";
-        parentReq.completed = "false";
-        System.out.println(api.createTask(parentReq, null));
-
-        System.out.println(api.breakDownTask(2, null));
-        System.out.println(api.listSubtasks(2));
-        System.out.println(api.breakDownTask(3, null));
-        System.out.println(api.deleteTask(2));
-        System.out.println(api.listSubtasks(2));
-        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
-
-        System.out.println("\n=== Step 6: Idempotency ===");
-        TaskRequest idemReq = new TaskRequest();
-        idemReq.title = "Idempotent task";
-        idemReq.description = "Should appear once";
-        idemReq.completed = "false";
-        System.out.println(api.createTask(idemReq, "key-1"));
-        System.out.println(api.createTask(idemReq, "key-1"));
-
-        TaskRequest idemReq2 = new TaskRequest();
-        idemReq2.title = "Different task";
-        idemReq2.description = "Different request";
-        idemReq2.completed = "false";
-        System.out.println(api.createTask(idemReq2, "key-1"));
-
-        System.out.println(api.listTasks(new TaskQuery.Builder().build()));
-        System.out.println("\n=== Step 7: Filtering, search, sort, pagination ===");
-
-        TaskRequest t1 = new TaskRequest();
-        t1.title = "Pay rent";
-        t1.description = "Monthly rent";
-        t1.completed = "true";
-        t1.priority = "HIGH";
-        t1.dueDate = "2026-12-01";
-        TaskRequest t2 = new TaskRequest();
-        t2.title = "Buy milk";
-        t2.description = "Grocery shopping";
-        t2.completed = "false";
-        t2.priority = "LOW";
-        TaskRequest t3 = new TaskRequest();
-        t3.title = "Call mom";
-        t3.description = "Family call";
-        t3.completed = "false";
-        t3.priority = "MEDIUM";
-        t3.dueDate = "2026-11-15";
-        api.createTask(t1, null);
-        api.createTask(t2, null);
-        api.createTask(t3, null);
-
-        TaskQuery q1 = new TaskQuery.Builder().completed(true).build();
-        System.out.println("completed=true: " + api.listTasks(q1).toJson());
-
-        TaskQuery q2 = new TaskQuery.Builder().priority(Priority.LOW).build();
-        System.out.println("priority=LOW: " + api.listTasks(q2).toJson());
-
-        TaskQuery q3 = new TaskQuery.Builder().search("rent").build();
-        System.out.println("search=rent: " + api.listTasks(q3).toJson());
-
-        TaskQuery q4 = new TaskQuery.Builder().sortBy("dueDate").order("asc").build();
-        System.out.println("sort by dueDate asc: " + api.listTasks(q4).toJson());
-
-        TaskQuery q5 = new TaskQuery.Builder().page(1).pageSize(2).build();
-        System.out.println("page 1 size 2: " + api.listTasks(q5).toJson());
-
-        TaskQuery q6 = new TaskQuery.Builder().page(2).pageSize(2).build();
-        System.out.println("page 2 size 2: " + api.listTasks(q6).toJson());
-
-        TaskQuery q7 = new TaskQuery.Builder().search("").sortBy("createdAt").order("desc").page(1).pageSize(5).build();
-        System.out.println("combined: " + api.listTasks(q7).toJson());
-
-        System.out.println("listByPriority HIGH: " + api.listByPriority("HIGH").toJson());
-        System.out.println("listByPriority INVALID: " + api.listByPriority("URGENT").toJson());
-
-        System.out.println("\n=== Step 8: Observer pattern ===");
-
-        TaskService obsService = new TaskService(InMemoryTaskRepository.getInstance());
-        TaskApi obsApi = new TaskApi(obsService);
-
-        ConsoleLogListener consoleListener = new ConsoleLogListener();
-        AuditTrailListener auditListener = new AuditTrailListener();
+        obsService = new TaskService(InMemoryTaskRepository.getInstance());
+        obsApi = new TaskApi(obsService);
+        consoleListener = new ConsoleLogListener();
+        auditListener = new AuditTrailListener();
         obsService.addListener(consoleListener);
         obsService.addListener(auditListener);
 
-        TaskRequest obsReq = new TaskRequest();
-        obsReq.title = "Observer test";
-        obsReq.description = "Testing observer";
-        obsReq.completed = "false";
-        obsApi.createTask(obsReq, null);
+        System.out.println("Task Manager started");
+        printMenu();
 
-        obsService.removeListener(consoleListener);
+        while (true) {
+            System.out.print("\n> ");
+            String line = sc.nextLine();
+            if (line == null || line.isBlank())
+                continue;
 
-        TaskRequest obsReq2 = new TaskRequest();
-        obsReq2.title = "Second observer test";
-        obsReq2.description = "After removing console listener";
-        obsReq2.completed = "false";
-        obsApi.createTask(obsReq2, null);
+            String[] parts = line.trim().split("\\s+", 2);
+            String cmd = parts[0].toLowerCase();
+            String rest = parts.length > 1 ? parts[1] : "";
 
-        auditListener.printCounts();
+            switch (cmd) {
+                case "help":
+                    printMenu();
+                    break;
+                case "exit":
+                case "quit":
+                    System.out.println("Goodbye!");
+                    return;
+                case "create":
+                    handleCreate(rest);
+                    break;
+                case "get":
+                    handleGet(rest);
+                    break;
+                case "list":
+                    handleList(rest);
+                    break;
+                case "update":
+                    handleUpdate(rest);
+                    break;
+                case "delete":
+                    handleDelete(rest);
+                    break;
+                case "fromtext":
+                    handleFromText(rest);
+                    break;
+                case "subtask":
+                    handleSubtask(rest);
+                    break;
+                case "subtasks":
+                    handleListSubtasks(rest);
+                    break;
+                case "breakdown":
+                    handleBreakdown(rest);
+                    break;
+                case "priority":
+                    handlePriority(rest);
+                    break;
+                case "observer":
+                    handleObserver(rest);
+                    break;
+                case "reset":
+                    resetSingletons();
+                    System.out.println("Singletons reset.");
+                    break;
+                default:
+                    System.out.println("Unknown command. Type 'help' for available commands.");
+            }
+        }
+    }
+
+    private static void printMenu() {
+        System.out.println("=== Commands ===");
+        System.out.println("  create <title>|<description>|<completed>|<dueDate>|<priority> [idempotencyKey]");
+        System.out.println("  get <id>");
+        System.out.println(
+                "  list [completed:true|false] [priority:LOW|MEDIUM|HIGH] [search:<text>] [sortBy:createdAt|dueDate] [order:asc|desc] [page:<n>] [pageSize:<n>]");
+        System.out.println("  update <id> <title>|<description>|<completed>|<dueDate>|<priority>");
+        System.out.println("  delete <id>");
+        System.out.println("  fromtext <text> [idempotencyKey]");
+        System.out.println("  subtask <parentId> <title>|<description>|<completed>|<dueDate>|<priority>");
+        System.out.println("  subtasks <parentId>");
+        System.out.println("  breakdown <id> [idempotencyKey]");
+        System.out.println("  priority <LOW|MEDIUM|HIGH|INVALID>");
+        System.out.println("  observer <add|remove|print|test>");
+        System.out.println("  reset");
+        System.out.println("  help");
+        System.out.println("  exit");
+    }
+
+    private static TaskRequest parseRequest(String fields) {
+        TaskRequest req = new TaskRequest();
+        String[] f = fields.split("\\|", -1);
+        if (f.length >= 1)
+            req.title = f[0];
+        if (f.length >= 2)
+            req.description = f[1];
+        if (f.length >= 3)
+            req.completed = f[2];
+        if (f.length >= 4)
+            req.dueDate = f[3].isBlank() ? null : f[3];
+        if (f.length >= 5)
+            req.priority = f[4].isBlank() ? null : f[4];
+        return req;
+    }
+
+    private static void handleCreate(String rest) {
+        String[] f = rest.split("\\|", -1);
+        String key = null;
+        StringBuilder fields = new StringBuilder();
+        if (f.length >= 6) {
+            key = f[5].isBlank() ? null : f[5];
+            for (int i = 0; i < 5; i++) {
+                if (i > 0)
+                    fields.append("|");
+                fields.append(f[i]);
+            }
+        } else {
+            fields.append(rest);
+        }
+        TaskRequest req = parseRequest(fields.toString());
+        System.out.println(api.createTask(req, key));
+    }
+
+    private static void handleGet(String rest) {
+        try {
+            int id = Integer.parseInt(rest.trim());
+            System.out.println(api.getTask(id));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: get <id>");
+        }
+    }
+
+    private static void handleList(String rest) {
+        TaskQuery.Builder b = new TaskQuery.Builder();
+        if (rest != null) {
+            String[] tokens = rest.split("\\s+");
+            for (String token : tokens) {
+                if (token.startsWith("completed:")) {
+                    b.completed(Boolean.parseBoolean(token.substring("completed:".length())));
+                } else if (token.startsWith("priority:")) {
+                    String val = token.substring("priority:".length());
+                    try {
+                        b.priority(Priority.valueOf(val.toUpperCase()));
+                    } catch (IllegalArgumentException e) {
+                        System.out.println("Invalid priority: " + val);
+                        return;
+                    }
+                } else if (token.startsWith("search:")) {
+                    b.search(token.substring("search:".length()));
+                } else if (token.startsWith("sortBy:")) {
+                    b.sortBy(token.substring("sortBy:".length()));
+                } else if (token.startsWith("order:")) {
+                    b.order(token.substring("order:".length()));
+                } else if (token.startsWith("page:")) {
+                    b.page(Integer.parseInt(token.substring("page:".length())));
+                } else if (token.startsWith("pageSize:")) {
+                    b.pageSize(Integer.parseInt(token.substring("pageSize:".length())));
+                }
+            }
+        }
+        System.out.println(api.listTasks(b.build()));
+    }
+
+    private static void handleUpdate(String rest) {
+        String[] f = rest.split("\\|", -1);
+        try {
+            int id = Integer.parseInt(f[0].trim());
+            StringBuilder fields = new StringBuilder();
+            if (f.length > 1) {
+                fields.append(f[1]);
+                for (int i = 2; i < f.length; i++) {
+                    fields.append("|").append(f[i]);
+                }
+            }
+            TaskRequest req = parseRequest(fields.toString());
+            System.out.println(api.updateTask(id, req));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: update <id>|<title>|<description>|<completed>|<dueDate>|<priority>");
+        }
+    }
+
+    private static void handleDelete(String rest) {
+        try {
+            int id = Integer.parseInt(rest.trim());
+            System.out.println(api.deleteTask(id));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: delete <id>");
+        }
+    }
+
+    private static void handleFromText(String rest) {
+        String[] f = rest.split("\\|", -1);
+        String text = f[0];
+        String key = f.length > 1 && !f[1].isBlank() ? f[1] : null;
+        System.out.println(api.createTaskFromText(text, key));
+    }
+
+    private static void handleSubtask(String rest) {
+        String[] f = rest.split("\\|", -1);
+        try {
+            int parentId = Integer.parseInt(f[0].trim());
+            StringBuilder fields = new StringBuilder();
+            if (f.length > 1) {
+                fields.append(f[1]);
+                for (int i = 2; i < f.length; i++) {
+                    fields.append("|").append(f[i]);
+                }
+            }
+            TaskRequest req = parseRequest(fields.toString());
+            System.out.println(api.createSubtask(parentId, req));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: subtask <parentId>|<title>|<description>|<completed>|<dueDate>|<priority>");
+        }
+    }
+
+    private static void handleListSubtasks(String rest) {
+        try {
+            int parentId = Integer.parseInt(rest.trim());
+            System.out.println(api.listSubtasks(parentId));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: subtasks <parentId>");
+        }
+    }
+
+    private static void handleBreakdown(String rest) {
+        String[] f = rest.split("\\|", -1);
+        try {
+            int id = Integer.parseInt(f[0].trim());
+            String key = f.length > 1 && !f[1].isBlank() ? f[1] : null;
+            System.out.println(api.breakDownTask(id, key));
+        } catch (NumberFormatException e) {
+            System.out.println("Usage: breakdown <id>|[idempotencyKey]");
+        }
+    }
+
+    private static void handlePriority(String rest) {
+        String level = rest.trim();
+        System.out.println(api.listByPriority(level));
+    }
+
+    private static void handleObserver(String rest) {
+        switch (rest.trim().toLowerCase()) {
+            case "add":
+                obsService.addListener(consoleListener);
+                obsService.addListener(auditListener);
+                System.out.println("Listeners added.");
+                break;
+            case "remove":
+                obsService.removeListener(consoleListener);
+                System.out.println("ConsoleLogListener removed.");
+                break;
+            case "print":
+                auditListener.printCounts();
+                break;
+            case "test":
+                System.out.println("--- Observer test ---");
+                TaskRequest obsReq = new TaskRequest();
+                obsReq.title = "Observer test task";
+                obsReq.description = "Testing observer pattern";
+                obsReq.completed = "false";
+                System.out.println(obsApi.createTask(obsReq, null));
+                obsService.removeListener(consoleListener);
+                TaskRequest obsReq2 = new TaskRequest();
+                obsReq2.title = "Second observer test";
+                obsReq2.description = "After removing console listener";
+                obsReq2.completed = "false";
+                System.out.println(obsApi.createTask(obsReq2, null));
+                auditListener.printCounts();
+                break;
+            default:
+                System.out.println("Usage: observer <add|remove|print|test>");
+        }
+    }
+
+    private static void resetSingletons() {
+        try {
+            java.lang.reflect.Field f1 = InMemoryTaskRepository.class.getDeclaredField("instance");
+            f1.setAccessible(true);
+            f1.set(null, null);
+            java.lang.reflect.Field f2 = repository.IdempotencyStore.class.getDeclaredField("instance");
+            f2.setAccessible(true);
+            f2.set(null, null);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }
